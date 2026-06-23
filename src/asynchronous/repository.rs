@@ -14,11 +14,9 @@ use crate::model::Account;
 /// underlying `sqlx` executor borrows the transaction mutably.
 ///
 /// Methods return `impl Future<…> + Send` (rather than using `async fn` in the
-/// trait) so the work can be boxed into a `Send` [`BoxFut`](super::BoxFut) and
-/// driven across threads — in particular by
-/// [`AccountService`](super::AccountService)'s generic default methods.
-/// Implementors may still write the bodies as plain
-/// `async fn`, since a `Send` async block satisfies the bound.
+/// trait) so the work can be driven across threads (e.g. `tokio::spawn`).
+/// Implementors may still write the bodies as plain `async fn`, since a `Send`
+/// async block satisfies the bound.
 pub trait AccountRepository {
     /// Insert a new account and return it (with its assigned id).
     fn create_account(

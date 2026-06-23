@@ -15,12 +15,10 @@ pub trait AccountService: AsyncDatabase {
     /// Debits `from` then credits `to` in a single transaction; if the debit
     /// fails (e.g. insufficient funds) nothing is committed.
     async fn transfer(&self, from: i64, to: i64, amount: i64) -> Result<()> {
-        self.transaction(move |tx| {
-            Box::pin(async move {
-                tx.debit(from, amount).await?;
-                tx.credit(to, amount).await?;
-                Ok(())
-            })
+        self.transaction(async |tx| {
+            tx.debit(from, amount).await?;
+            tx.credit(to, amount).await?;
+            Ok(())
         })
         .await
     }

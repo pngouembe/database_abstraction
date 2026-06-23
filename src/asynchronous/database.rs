@@ -3,7 +3,6 @@
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqlitePoolOptions;
 
-use super::BoxFut;
 use super::persistence::AsyncDatabase;
 use super::transaction::AsyncTransaction;
 use crate::error::Result;
@@ -57,7 +56,7 @@ impl AsyncDatabase for SqliteAsyncDatabase {
 
     async fn transaction<T, F>(&self, f: F) -> Result<T>
     where
-        F: for<'a, 'c> FnOnce(&'a mut Self::Transaction<'c>) -> BoxFut<'a, T>,
+        F: for<'a, 'c> AsyncFnOnce(&'a mut Self::Transaction<'c>) -> Result<T>,
     {
         let mut tx = AsyncTransaction::new(self.pool.begin().await?);
         let result = f(&mut tx).await;
