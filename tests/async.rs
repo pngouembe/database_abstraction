@@ -9,12 +9,10 @@ async fn setup(a_balance: i64, b_balance: i64) -> (SqliteAsyncDatabase, i64, i64
     let db = SqliteAsyncDatabase::connect_in_memory().await.unwrap();
     db.migrate().await.unwrap();
     let (a, b) = db
-        .transaction(move |tx| {
-            Box::pin(async move {
-                let a = tx.create_account("A", a_balance).await?;
-                let b = tx.create_account("B", b_balance).await?;
-                Ok((a.id, b.id))
-            })
+        .transaction(async |tx| {
+            let a = tx.create_account("A", a_balance).await?;
+            let b = tx.create_account("B", b_balance).await?;
+            Ok((a.id, b.id))
         })
         .await
         .unwrap();
@@ -22,7 +20,7 @@ async fn setup(a_balance: i64, b_balance: i64) -> (SqliteAsyncDatabase, i64, i64
 }
 
 async fn balance(db: &SqliteAsyncDatabase, id: i64) -> i64 {
-    db.transaction(move |tx| Box::pin(async move { tx.balance(id).await }))
+    db.transaction(async |tx| tx.balance(id).await)
         .await
         .unwrap()
 }

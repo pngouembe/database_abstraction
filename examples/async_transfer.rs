@@ -12,12 +12,10 @@ async fn main() -> database_wrapper::Result<()> {
 
     // Set up two accounts: A starts with 1000 cents, B with 0.
     let (a, b) = db
-        .transaction(|tx| {
-            Box::pin(async move {
-                let a = tx.create_account("Alice", 1000).await?;
-                let b = tx.create_account("Bob", 0).await?;
-                Ok((a.id, b.id))
-            })
+        .transaction(async |tx| {
+            let a = tx.create_account("Alice", 1000).await?;
+            let b = tx.create_account("Bob", 0).await?;
+            Ok((a.id, b.id))
         })
         .await?;
 
@@ -40,12 +38,10 @@ async fn main() -> database_wrapper::Result<()> {
 
 async fn print_balances(db: &SqliteAsyncDatabase, a: i64, b: i64) -> database_wrapper::Result<()> {
     let (ba, bb) = db
-        .transaction(move |tx| {
-            Box::pin(async move {
-                let ba = tx.balance(a).await?;
-                let bb = tx.balance(b).await?;
-                Ok((ba, bb))
-            })
+        .transaction(async |tx| {
+            let ba = tx.balance(a).await?;
+            let bb = tx.balance(b).await?;
+            Ok((ba, bb))
         })
         .await?;
     println!("  A = {ba}, B = {bb}");
