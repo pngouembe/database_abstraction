@@ -1,6 +1,8 @@
 //! The [`AccountRepository`] trait: account operations that run inside a
 //! transaction.
 
+use std::future::Future;
+
 use super::transaction::AsyncTransaction;
 use crate::error::{Error, Result};
 use crate::model::Account;
@@ -11,28 +13,34 @@ use crate::model::Account;
 /// the surrounding atomic unit of work. Methods take `&mut self` because the
 /// underlying `sqlx` executor borrows the transaction mutably.
 ///
-/// Uses native `async fn` in traits (edition 2024). The returned futures are
-/// not `Send`-bound; this crate only drives them on the current task, so the
-/// `async_fn_in_trait` lint is intentionally allowed.
-#[allow(async_fn_in_trait)]
+/// Methods return `impl Future<…> + Send` (rather than using `async fn` in the
+/// trait) so the work can be boxed into a `Send` [`BoxFut`](super::BoxFut) and
+/// driven across threads — in particular by
+/// [`AccountService`](super::AccountService)'s generic default methods.
+/// Implementors may still write the bodies as plain
+/// `async fn`, since a `Send` async block satisfies the bound.
 pub trait AccountRepository {
     /// Insert a new account and return it (with its assigned id).
-    async fn create_account(&mut self, name: &str, initial_balance: i64) -> Result<Account>;
+    fn create_account(
+        &mut self,
+        name: &str,
+        initial_balance: i64,
+    ) -> impl Future<Output = Result<Account>> + Send;
 
     /// Fetch an account by id, or [`Error::AccountNotFound`] if it does not
     /// exist.
-    async fn get_account(&mut self, id: i64) -> Result<Account>;
+    fn get_account(&mut self, id: i64) -> impl Future<Output = Result<Account>> + Send;
 
     /// Return the current balance of an account.
-    async fn balance(&mut self, id: i64) -> Result<i64>;
+    fn balance(&mut self, id: i64) -> impl Future<Output = Result<i64>> + Send;
 
     /// Subtract `amount` from an account's balance.
     ///
     /// Returns [`Error::InsufficientFunds`] if the balance is below `amount`.
-    async fn debit(&mut self, id: i64, amount: i64) -> Result<()>;
+    fn debit(&mut self, id: i64, amount: i64) -> impl Future<Output = Result<()>> + Send;
 
     /// Add `amount` to an account's balance.
-    async fn credit(&mut self, id: i64, amount: i64) -> Result<()>;
+    fn credit(&mut self, id: i64, amount: i64) -> impl Future<Output = Result<()>> + Send;
 }
 
 impl AccountRepository for AsyncTransaction<'_> {

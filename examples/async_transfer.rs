@@ -3,11 +3,11 @@
 //! Run with: `cargo run --example async_transfer`
 
 use database_wrapper::Error;
-use database_wrapper::asynchronous::{AccountRepository, AsyncDatabase};
+use database_wrapper::asynchronous::{AccountRepository, AccountService, AsyncDatabase, SqliteAsyncDatabase};
 
 #[tokio::main]
 async fn main() -> database_wrapper::Result<()> {
-    let db = AsyncDatabase::connect_in_memory().await?;
+    let db = SqliteAsyncDatabase::connect_in_memory().await?;
     db.migrate().await?;
 
     // Set up two accounts: A starts with 1000 cents, B with 0.
@@ -38,7 +38,7 @@ async fn main() -> database_wrapper::Result<()> {
     Ok(())
 }
 
-async fn print_balances(db: &AsyncDatabase, a: i64, b: i64) -> database_wrapper::Result<()> {
+async fn print_balances(db: &SqliteAsyncDatabase, a: i64, b: i64) -> database_wrapper::Result<()> {
     let (ba, bb) = db
         .transaction(move |tx| {
             Box::pin(async move {
