@@ -1,24 +1,23 @@
-//! The [`AsyncDatabase`] handle: connection pool, migrations, and the
-//! transaction entry points.
+//! The [`SqliteAsyncDatabase`] handle: connection pool and migrations.
 
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqlitePoolOptions;
 
-use super::repository::AccountRepository;
-use super::transaction::AsyncTransaction;
 use super::BoxFut;
+use super::persistence::AsyncDatabase;
+use super::transaction::AsyncTransaction;
 use crate::error::Result;
 
 /// An async handle to a SQLite database, backed by a `sqlx` connection pool.
 ///
-/// Clone-free; share by reference. All mutating work goes through a transaction
-/// obtained via [`transaction`](AsyncDatabase::transaction) (closure helper) or
-/// [`begin`](AsyncDatabase::begin) (RAII guard).
-pub struct AsyncDatabase {
+/// Implements [`AsyncDatabase`]; the transaction lifecycle and the
+/// [`AccountService`](super::AccountService) operations are reached through that
+/// trait. Connection and migration are backend-specific and stay inherent.
+pub struct SqliteAsyncDatabase {
     pool: SqlitePool,
 }
 
-impl AsyncDatabase {
+impl SqliteAsyncDatabase {
     /// Connect to the database at `url` (e.g. `"sqlite:bank.db"`).
     pub async fn connect(url: &str) -> Result<Self> {
         let pool = SqlitePool::connect(url).await?;
@@ -51,21 +50,16 @@ impl AsyncDatabase {
         .await?;
         Ok(())
     }
+}
 
-    /// Run `f` inside a transaction, committing on `Ok` and rolling back on
-    /// `Err`.
-    ///
-    /// This is the primary API. The closure receives a mutable reference to an
-    /// [`AsyncTransaction`] and returns a boxed future; awaiting each repository
-    /// call in order lets several `&mut` operations run sequentially in one
-    /// atomic unit of work.
-    pub async fn transaction<T, F>(&self, f: F) -> Result<T>
+impl AsyncDatabase for SqliteAsyncDatabase {
+    type Transaction<'c> = AsyncTransaction<'c>;
+
+    async fn transaction<T, F>(&self, f: F) -> Result<T>
     where
-        F: for<'a, 'c> FnOnce(&'a mut AsyncTransaction<'c>) -> BoxFut<'a, T>,
+        F: for<'a, 'c> FnOnce(&'a mut Self::Transaction<'c>) -> BoxFut<'a, T>,
     {
         let mut tx = AsyncTransaction::new(self.pool.begin().await?);
-        // The closure borrows `tx` only for the duration of its future; once
-        // awaited the borrow ends, so `tx` is free to commit or drop.
         let result = f(&mut tx).await;
         match result {
             Ok(value) => {
@@ -73,35 +67,13 @@ impl AsyncDatabase {
                 Ok(value)
             }
             Err(err) => {
-                // Dropping `tx` rolls back; do it explicitly for clarity.
                 drop(tx);
                 Err(err)
             }
         }
     }
 
-    /// Begin a transaction and return a RAII guard.
-    ///
-    /// The guard rolls back on drop unless [`AsyncTransaction::commit`] is
-    /// called. Prefer [`transaction`](AsyncDatabase::transaction) for the common
-    /// auto commit/rollback case; this escape hatch is for control flow that a
-    /// closure cannot express.
-    pub async fn begin(&self) -> Result<AsyncTransaction<'static>> {
+    async fn begin(&self) -> Result<Self::Transaction<'static>> {
         Ok(AsyncTransaction::new(self.pool.begin().await?))
-    }
-
-    /// Atomically move `amount` from one account to another.
-    ///
-    /// Debits `from` then credits `to` in a single transaction; if the debit
-    /// fails (e.g. insufficient funds) nothing is committed.
-    pub async fn transfer(&self, from: i64, to: i64, amount: i64) -> Result<()> {
-        self.transaction(move |tx| {
-            Box::pin(async move {
-                tx.debit(from, amount).await?;
-                tx.credit(to, amount).await?;
-                Ok(())
-            })
-        })
-        .await
     }
 }

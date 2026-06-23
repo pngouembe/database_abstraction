@@ -1,6 +1,6 @@
 //! Synchronous SQLite interface backed by `rusqlite`.
 //!
-//! The central abstraction is the [`SyncDatabase`], which owns a
+//! The central abstraction is the [`SqliteSyncDatabase`], which owns a
 //! `rusqlite::Connection`. Units of work run inside a [`SyncTransaction`],
 //! exposed either through the closure helper [`SyncDatabase::transaction`]
 //! (auto commit on `Ok`, rollback on `Err`/panic) or the RAII escape hatch
@@ -11,9 +11,13 @@
 //! the active transaction.
 
 mod database;
+mod persistence;
 mod repository;
+mod service;
 mod transaction;
 
-pub use database::SyncDatabase;
+pub use database::SqliteSyncDatabase;
+pub use persistence::SyncDatabase;
 pub use repository::AccountRepository;
+pub use service::AccountService;
 pub use transaction::SyncTransaction;

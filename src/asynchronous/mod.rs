@@ -12,16 +12,21 @@
 //! [`AsyncTransaction`] so every query runs inside a transaction.
 
 mod database;
+mod persistence;
 mod repository;
+mod service;
 mod transaction;
 
-pub use database::AsyncDatabase;
+pub use database::SqliteAsyncDatabase;
+pub use persistence::AsyncDatabase;
 pub use repository::AccountRepository;
+pub use service::AccountService;
 pub use transaction::AsyncTransaction;
 
 /// A boxed, pinned future returning a [`Result`](crate::Result).
 ///
 /// Defined locally (rather than pulling in the `futures` crate) so transaction
-/// closures can name the future type they return.
+/// closures can name the future type they return. `Send`-bound so the boxed
+/// work can cross threads; [`AccountRepository`]'s futures are `Send` to match.
 pub type BoxFut<'a, T> =
     std::pin::Pin<Box<dyn std::future::Future<Output = crate::Result<T>> + Send + 'a>>;

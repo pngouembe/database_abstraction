@@ -1,12 +1,12 @@
 //! Atomicity tests for the async interface.
 
 use database_wrapper::Error;
-use database_wrapper::asynchronous::{AccountRepository, AsyncDatabase};
+use database_wrapper::asynchronous::{AccountRepository, AccountService, AsyncDatabase, SqliteAsyncDatabase};
 
 /// Create a migrated in-memory database with accounts A and B at the given
 /// starting balances, returning the database and the two ids.
-async fn setup(a_balance: i64, b_balance: i64) -> (AsyncDatabase, i64, i64) {
-    let db = AsyncDatabase::connect_in_memory().await.unwrap();
+async fn setup(a_balance: i64, b_balance: i64) -> (SqliteAsyncDatabase, i64, i64) {
+    let db = SqliteAsyncDatabase::connect_in_memory().await.unwrap();
     db.migrate().await.unwrap();
     let (a, b) = db
         .transaction(move |tx| {
@@ -21,7 +21,7 @@ async fn setup(a_balance: i64, b_balance: i64) -> (AsyncDatabase, i64, i64) {
     (db, a, b)
 }
 
-async fn balance(db: &AsyncDatabase, id: i64) -> i64 {
+async fn balance(db: &SqliteAsyncDatabase, id: i64) -> i64 {
     db.transaction(move |tx| Box::pin(async move { tx.balance(id).await }))
         .await
         .unwrap()

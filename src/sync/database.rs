@@ -1,26 +1,23 @@
-//! The [`SyncDatabase`] connection wrapper and transaction helpers.
+//! The [`SqliteSyncDatabase`] connection wrapper.
 
 use std::path::Path;
 
 use rusqlite::Connection;
 
-use super::repository::AccountRepository;
+use super::persistence::SyncDatabase;
 use super::transaction::SyncTransaction;
 use crate::error::Result;
 
 /// A synchronous SQLite database backed by a single `rusqlite::Connection`.
 ///
-/// Use [`transaction`] for the common case (closure runs inside a transaction
-/// that commits on `Ok` and rolls back on `Err`/panic), or [`begin`] for a
-/// RAII guard you commit manually.
-///
-/// [`transaction`]: SyncDatabase::transaction
-/// [`begin`]: SyncDatabase::begin
-pub struct SyncDatabase {
+/// Implements [`SyncDatabase`]; the transaction lifecycle and the
+/// [`AccountService`](super::AccountService) operations are reached through that
+/// trait. Construction and migration are backend-specific and stay inherent.
+pub struct SqliteSyncDatabase {
     conn: Connection,
 }
 
-impl SyncDatabase {
+impl SqliteSyncDatabase {
     /// Opens (or creates) a database at `path`.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let conn = Connection::open(path)?;
@@ -45,16 +42,14 @@ impl SyncDatabase {
         )?;
         Ok(())
     }
+}
 
-    /// Runs `f` inside a transaction.
-    ///
-    /// The transaction commits if `f` returns `Ok`, and rolls back if `f`
-    /// returns `Err`. A panic inside `f` also rolls back: the
-    /// `rusqlite::Transaction` rolls back when dropped, and we do not catch
-    /// the unwind.
-    pub fn transaction<T, F>(&mut self, f: F) -> Result<T>
+impl SyncDatabase for SqliteSyncDatabase {
+    type Transaction<'a> = SyncTransaction<'a>;
+
+    fn transaction<T, F>(&mut self, f: F) -> Result<T>
     where
-        F: FnOnce(&SyncTransaction) -> Result<T>,
+        F: FnOnce(&Self::Transaction<'_>) -> Result<T>,
     {
         let tx = SyncTransaction::new(self.conn.transaction()?);
         let value = f(&tx)?;
@@ -62,24 +57,7 @@ impl SyncDatabase {
         Ok(value)
     }
 
-    /// Begins a transaction and returns the RAII guard.
-    ///
-    /// The guard rolls back on drop unless [`SyncTransaction::commit`] is
-    /// called.
-    pub fn begin(&mut self) -> Result<SyncTransaction<'_>> {
+    fn begin(&mut self) -> Result<Self::Transaction<'_>> {
         Ok(SyncTransaction::new(self.conn.transaction()?))
-    }
-
-    /// Atomically moves `amount` from account `from` to account `to`.
-    ///
-    /// Implemented as a debit followed by a credit inside a single
-    /// transaction, so either both succeed or neither does. An insufficient
-    /// balance on the debit aborts the whole transfer.
-    pub fn transfer(&mut self, from: i64, to: i64, amount: i64) -> Result<()> {
-        self.transaction(|tx| {
-            tx.debit(from, amount)?;
-            tx.credit(to, amount)?;
-            Ok(())
-        })
     }
 }
