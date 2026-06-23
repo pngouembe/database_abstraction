@@ -1,0 +1,56 @@
+[
+  {
+    "request": {
+      "metadata": [],
+      "data": {
+        "from": "1",
+        "to": "2",
+        "amount": "1000"
+      }
+    },
+    "service": "bank.AccountService",
+    "method": "Transfer",
+    "name": "Example #1 @ 2026-06-23T22:30:27.999Z",
+    "description": ""
+  },
+  {
+    "request": {
+      "metadata": [],
+      "data": {
+        "from": "1",
+        "to": "2",
+        "amount": "500"
+      }
+    },
+    "service": "bank.AccountService",
+    "method": "Transfer",
+    "name": "Example #2 @ 2026-06-23T22:30:10.237Z",
+    "description": ""
+  },
+  {
+    "request": {
+      "metadata": [],
+      "data": {
+        "name": "Ana",
+        "initialBalance": "2000"
+      }
+    },
+    "service": "bank.AccountService",
+    "method": "CreateAccount",
+    "name": "Example #3 @ 2026-06-23T22:29:07.070Z",
+    "description": ""
+  },
+  {
+    "request": {
+      "metadata": [],
+      "data": {
+        "name": "Paul",
+        "initialBalance": "1000"
+      }
+    },
+    "service": "bank.AccountService",
+    "method": "CreateAccount",
+    "name": "Example #4 @ 2026-06-23T22:28:47.706Z",
+    "description": ""
+  }
+]
