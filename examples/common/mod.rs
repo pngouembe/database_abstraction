@@ -3,7 +3,9 @@
 //! Holds the generated protobuf types, the reflection descriptor, and the
 //! conversions between the library's domain types/errors and their gRPC
 //! representations. Included by each server with
-//! `#[path = "bank_common.rs"] mod common;`.
+//! `#[path = "common/mod.rs"] mod common;`. It lives in a subdirectory so
+//! Cargo does not treat it as a standalone example target (which would require
+//! its own `main`).
 
 #![allow(dead_code)] // each binary uses a subset of these helpers
 

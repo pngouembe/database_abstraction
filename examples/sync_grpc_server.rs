@@ -8,7 +8,7 @@
 //! (defaults: db `bank-sync.db`, address `127.0.0.1:50051`, override addr with
 //! the `BANK_ADDR` env var). Reflection is enabled; test with `just ui`.
 
-#[path = "bank_common.rs"]
+#[path = "common/mod.rs"]
 mod common;
 
 use std::sync::{Arc, Mutex};
