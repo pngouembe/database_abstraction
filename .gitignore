@@ -1,1 +1,7 @@
 /target
+
+# Example gRPC server databases
+/bank-sync.db
+/bank-async.db
+/bank-sync.db-*
+/bank-async.db-*
