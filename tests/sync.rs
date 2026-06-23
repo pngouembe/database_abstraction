@@ -1,11 +1,11 @@
 //! Integration tests proving the sync interface is atomic.
 
-use database_wrapper::sync::{AccountRepository, SyncDatabase};
+use database_wrapper::sync::{AccountRepository, AccountService, SqliteSyncDatabase, SyncDatabase};
 use database_wrapper::Error;
 
 /// Sets up an in-memory db with accounts A and B at the given balances.
-fn setup(a_balance: i64, b_balance: i64) -> (SyncDatabase, i64, i64) {
-    let mut db = SyncDatabase::open_in_memory().unwrap();
+fn setup(a_balance: i64, b_balance: i64) -> (SqliteSyncDatabase, i64, i64) {
+    let mut db = SqliteSyncDatabase::open_in_memory().unwrap();
     db.migrate().unwrap();
     let (a, b) = db
         .transaction(|tx| {
@@ -17,7 +17,7 @@ fn setup(a_balance: i64, b_balance: i64) -> (SyncDatabase, i64, i64) {
     (db, a, b)
 }
 
-fn balance(db: &mut SyncDatabase, id: i64) -> i64 {
+fn balance(db: &mut SqliteSyncDatabase, id: i64) -> i64 {
     db.transaction(|tx| tx.balance(id)).unwrap()
 }
 

@@ -3,11 +3,11 @@
 //! Runs a successful transfer, then an over-budget transfer that fails and
 //! rolls back, leaving both balances untouched.
 
-use database_wrapper::sync::{AccountRepository, SyncDatabase};
+use database_wrapper::sync::{AccountRepository, AccountService, SqliteSyncDatabase, SyncDatabase};
 use database_wrapper::{Error, Result};
 
 fn main() -> Result<()> {
-    let mut db = SyncDatabase::open_in_memory()?;
+    let mut db = SqliteSyncDatabase::open_in_memory()?;
     db.migrate()?;
 
     // Seed two accounts inside a transaction.
@@ -44,6 +44,6 @@ fn main() -> Result<()> {
 }
 
 /// Reads a single account balance inside a short transaction.
-fn balance(db: &mut SyncDatabase, id: i64) -> Result<i64> {
+fn balance(db: &mut SqliteSyncDatabase, id: i64) -> Result<i64> {
     db.transaction(|tx| tx.balance(id))
 }
