@@ -15,15 +15,15 @@ dropped in by implementing the same trait.
 | Concept                | Sync module            | Async module            |
 | ---------------------- | ---------------------- | ----------------------- |
 | Persistence trait      | `SyncDatabase` (trait) | `AsyncDatabase` (trait) |
-| Concrete implementation| `SqliteDatabase`       | `SqliteDatabase`        |
+| Concrete implementation| `SqliteSyncDatabase`   | `SqliteAsyncDatabase`   |
 | Business-logic trait   | `AccountService`       | `AccountService`        |
 | Transaction guard      | `SyncTransaction`      | `AsyncTransaction`      |
 | Repository trait        | `AccountRepository`    | `AccountRepository`     |
 
 The `*Database` names become the **traits** (the swappable abstraction). The
-existing concrete structs are **renamed** to `SqliteDatabase` within their
-respective modules (each module namespaces the name, so reusing `SqliteDatabase`
-on both sides is unambiguous; they are not re-exported at the crate root).
+existing concrete structs are **renamed** to `SqliteSyncDatabase` (sync) and
+`SqliteAsyncDatabase` (async) — distinct names so both can be referenced
+unambiguously even if re-exported together.
 
 ## Architecture
 
@@ -75,10 +75,10 @@ pub trait AccountService: SyncDatabase {
 impl<T: SyncDatabase> AccountService for T {}
 ```
 
-`database.rs`: rename `SyncDatabase` struct → `SqliteDatabase`. Keep `open`,
+`database.rs`: rename `SyncDatabase` struct → `SqliteSyncDatabase`. Keep `open`,
 `open_in_memory`, `migrate` as inherent methods. Move the existing
-`transaction`/`begin` bodies into `impl SyncDatabase for SqliteDatabase` with
-`type Transaction<'a> = SyncTransaction<'a>`. Delete the inherent `transfer`
+`transaction`/`begin` bodies into `impl SyncDatabase for SqliteSyncDatabase`
+with `type Transaction<'a> = SyncTransaction<'a>`. Delete the inherent `transfer`
 (now provided by `AccountService`).
 
 ### Async side (`src/asynchronous/`)
@@ -106,10 +106,10 @@ New file `service.rs`: `AccountService: AsyncDatabase` with `transfer` as an
 async default method (`Box::pin(async move { … })`), plus
 `impl<T: AsyncDatabase> AccountService for T {}`.
 
-`database.rs`: rename `AsyncDatabase` struct → `SqliteDatabase`; keep `connect`,
-`connect_in_memory`, `migrate` inherent; move `transaction`/`begin` into the
-trait impl with `type Transaction<'c> = AsyncTransaction<'c>`; delete inherent
-`transfer`.
+`database.rs`: rename `AsyncDatabase` struct → `SqliteAsyncDatabase`; keep
+`connect`, `connect_in_memory`, `migrate` inherent; move `transaction`/`begin`
+into the trait impl with `type Transaction<'c> = AsyncTransaction<'c>`; delete
+inherent `transfer`.
 
 ### Type-system risk (async)
 
@@ -133,7 +133,7 @@ mod service;
 
 pub use persistence::SyncDatabase;         // resp. AsyncDatabase
 pub use service::AccountService;
-pub use database::SqliteDatabase;          // renamed
+pub use database::SqliteSyncDatabase;      // resp. SqliteAsyncDatabase
 ```
 
 ## Call-site impact
@@ -142,8 +142,8 @@ Four files reference the renamed structs and `transfer`:
 `tests/sync.rs`, `tests/async.rs`, `examples/sync_transfer.rs`,
 `examples/async_transfer.rs`. Each needs:
 
-- `SyncDatabase`/`AsyncDatabase` → `SqliteDatabase` in `use` and constructor
-  calls.
+- `SyncDatabase`/`AsyncDatabase` → `SqliteSyncDatabase`/`SqliteAsyncDatabase`
+  in `use` and constructor calls.
 - A new import of the `AccountService` trait so `db.transfer(...)` resolves (a
   default method is only callable when its trait is in scope).
 
@@ -154,7 +154,7 @@ The existing `tests/sync.rs` and `tests/async.rs` already exercise
 After the refactor they must still pass unchanged in behavior (only imports and
 the type name change). Additionally, we confirm the abstraction is real by
 having the tests call `transfer` **through the `AccountService` trait** against
-the `SqliteDatabase` concrete type — which is exactly what importing the trait
+the concrete SQLite type — which is exactly what importing the trait
 and calling `db.transfer(...)` does. No new backend (mock) is introduced in this
 change; the traits simply make one possible.
 
